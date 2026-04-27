@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SAIL-EBRATION CRUISE v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0f172a;color:#e2e8f0;font-family:'Press Start 2P',monospace;touch-action:none;user-select:none;overscroll-behavior:none}
+  #startScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:linear-gradient(#1e3a8a 0%,#0c4a6e 40%,#0f172a 100%);padding:20px;text-align:center}
+  h1{font-size:16px;line-height:1.6;color:#fde68a;text-shadow:4px 4px 0 #000;margin:0 0 30px;max-width:320px}
+  .pixel-boat{font-size:28px;margin-bottom:10px;filter:drop-shadow(3px 3px 0 #000)}
+  button{font-family:inherit;background:#fde68a;color:#0f172a;border:4px solid #000;padding:16px 14px;margin:8px;font-size:11px;cursor:pointer;box-shadow:4px 4px 0 #000;touch-action:manipulation;max-width:300px;width:90%}
+  button:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
+  button:disabled{opacity:0.5;filter:grayscale(1)}
+  #codeInput{background:#0f172a;color:#fde68a;border:4px solid #000;padding:14px;font-family:inherit;font-size:14px;text-align:center;width:200px;margin:8px;box-shadow:4px 4px 0 #000;outline:none}
+  .subtext{font-size:8px;color:#93c5fd;margin-top:20px;line-height:1.5}
+  #hostCodeDisplay{margin-top:15px;background:#000;padding:10px 14px;border:3px solid #22c55e;color:#22c55e;font-size:12px}
+  #offlineMsg{color:#f87171;font-size:9px;margin-top:16px;line-height:1.4;max-width:280px}
+
+  #gameContainer{position:relative;width:100vw;height:100vh;display:flex;flex-direction:column}
+  #topBar{display:flex;justify-content:space-between;align-items:center;background:#fde68a;color:#0f172a;border-bottom:4px solid #000;padding:6px 6px;font-size:8px;gap:5px;flex-wrap:nowrap;height:44px;z-index:50}
+  #topBar>div{white-space:nowrap;overflow:hidden}
+  #hearts{color:#dc2626;letter-spacing:1px}
+  #muteBtn{padding:4px 6px;font-size:12px;margin:0;min-width:36px;width:auto;box-shadow:2px 2px 0 #000;border-width:3px}
+
+  #helmView,#navigatorView{position:relative;overflow:hidden;flex:1;display:none}
+  #oceanCanvas,#mapCanvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+  #oceanCanvas{background:#1e40af}
+  #mapCanvas{background:#0c4a6e;cursor:crosshair}
+
+  #steerControls{position:absolute;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:0 18px;pointer-events:none;z-index:20}
+  #steerControls button{pointer-events:auto;width:84px;height:84px;font-size:28px;border-radius:50%;background:#fde68a;display:flex;align-items:center;justify-content:center}
+  #trimBtn{width:72px;height:72px;font-size:9px;border-radius:14px}
+
+  #waypointIndicator{position:absolute;top:54px;left:50%;transform:translateX(-50%);background:#000c;color:#22c55e;padding:6px 10px;font-size:8px;border:2px solid #22c55e;z-index:20;pointer-events:none}
+
+  #navigatorView{flex-direction:column;background:#0f172a}
+  #miniStatus{height:96px;background:#1e293b;border-top:4px solid #000;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;gap:10px}
+  #boatStatusCanvas{width:80px;height:80px;background:#0f172a;border:3px solid #000;image-rendering:pixelated;flex-shrink:0}
+  #bakeBtn{flex:1;height:64px;margin:0;background:#f97316;color:#fff;font-size:10px;box-shadow:4px 4px 0 #000;border:4px solid #000}
+  .map-hint{position:absolute;bottom:104px;left:50%;transform:translateX(-50%);font-size:8px;color:#fff;background:#000a;padding:4px 8px;pointer-events:none;z-index:10}
+
+  #waitingOverlay,#winScreen{position:absolute;inset:0;background:rgba(0,0,0,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:200;text-align:center;padding:24px}
+  #waitingOverlay{white-space:pre-line;font-size:12px;line-height:1.8;color:#fde68a;text-shadow:2px 2px 0 #000}
+  #winScreen{background:linear-gradient(#1e3a8a,#0f172a)}
+  #winScreen h2{color:#fde68a;font-size:15px;margin:0 0 18px;text-shadow:3px 3px 0 #000;line-height:1.4}
+  #winScreen p{font-size:10px;line-height:2;margin:3px 0;color:#e2e8f0}
+  #sprites{display:flex;gap:36px;margin:22px 0}
+  .sprite-box{width:64px;height:64px;background:#000;border:4px solid #fde68a;image-rendering:pixelated;box-shadow:4px 4px 0 #000}
+
+  body.mode-host #helmView{display:block;height:calc(100vh - 44px)}
+  body.mode-join #navigatorView{display:flex;height:calc(100vh - 44px)}
+  body.mode-solo #helmView{display:block;height:58vh}
+  body.mode-solo #navigatorView{display:flex;height:calc(42vh - 44px)}
+  body.mode-solo .map-hint{display:none}
+  body.mode-host #bakeBtn,body.mode-host .map-hint{display:none}
+</style>
+</head>
+<body>
+<div id="startScreen">
+  <div class="pixel-boat">⛵</div>
+  <h1>SAIL-EBRATION CRUISE v2</h1>
+  <button id="soloBtn">Solo Pass-and-Play</button>
+  <button id="hostBtn">Host Game (Son - Helm)</button>
+  <button id="joinBtn">Join Game (Mom - Navigator)</button>
+  <input id="codeInput" placeholder="1234" maxlength="4" inputmode="numeric" hidden>
+  <button id="connectBtn" hidden>Connect</button>
+  <div id="hostCodeDisplay" hidden>ROOM CODE: <span></span></div>
+  <p class="subtext">Free co-op - no account needed</p>
+  <div id="offlineMsg" hidden>PeerJS failed to load.<br>Solo mode still works offline.</div>
+</div>
+
+<div id="gameContainer" hidden>
+  <div id="topBar">
+    <div>HEALTH <span id="hearts">♥♥♥♥♥</span></div>
+    <div>COOKIES x<span id="cookies">12</span></div>
+    <div>FISH x<span id="fish">0</span></div>
+    <div>WIND <span id="wind">→</span></div>
+    <div>DAY <span id="day">7</span></div>
+    <div>MAP</div>
+    <button id="muteBtn">🔊</button>
+  </div>
+
+  <div id="helmView">
+    <canvas id="oceanCanvas"></canvas>
+    <div id="waypointIndicator">WAYPOINT ACTIVE</div>
+    <div id="steerControls">
+      <button id="leftBtn">◀</button>
+      <button id="trimBtn">TRIM</button>
+      <button id="rightBtn">▶</button>
+    </div>
+  </div>
+
+  <div id="navigatorView">
+    <canvas id="mapCanvas"></canvas>
+    <div class="map-hint">TAP MAP TO SET WAYPOINT</div>
+    <div id="miniStatus">
+      <canvas id="boatStatusCanvas" width="80" height="80"></canvas>
+      <button id="bakeBtn">BAKE COOKIE</button>
+    </div>
+  </div>
+
+  <div id="waitingOverlay" hidden>Waiting for crew...</div>
+
+  <div id="winScreen" hidden>
+    <h2>HORIZON REACHED!</h2>
+    <p>NEW CREW LEGEND UNLOCKED!</p>
+    <p>COURSE COMPLETE!</p>
+    <p>THE BEST DAYS ARE STILL AHEAD.</p>
+    <div id="sprites"></div>
+    <button id="againBtn">Sail Again</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let mode=null, peer=null, conn=null, isHost=false;
+  let audioEnabled=true, audioCtx=null;
+  let gameRunning=false, gameWon=false;
+  const WORLD=2400;
+  let boat={x:200,y:200,a:0.785}, health=5, cookies=12, fish=0, day=7;
+  let windDir=Math.PI/4, windStr=2, sailTrim=1;
+  let reefs=[], items=[], lighthouse={x:WORLD-200,y:WORLD-200};
+  let waypoint=null, leftDown=false, rightDown=false;
+  let lastWindChange=0;
+
+  const oceanCanvas=$('oceanCanvas'), octx=oceanCanvas.getContext('2d');
+  const mapCanvas=$('mapCanvas'), mctx=mapCanvas.getContext('2d');
+  const statusCanvas=$('boatStatusCanvas'), sctx=statusCanvas.getContext('2d');
+
+  function resize(){
+    [oceanCanvas,mapCanvas].forEach(c=>{
+      const r=c.getBoundingClientRect();
+      const dpr=Math.min(window.devicePixelRatio||1,2);
+      const w=Math.floor(r.width*dpr), h=Math.floor(r.height*dpr);
+      if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+    });
+  }
+  window.addEventListener('resize',resize);
+
+  function beep(f,d=0.08,t='square'){if(!audioEnabled)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.value=f;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(0.14,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);o.start();o.stop(audioCtx.currentTime+d);}catch(e){}}
+  $('muteBtn').onclick=()=>{audioEnabled=!audioEnabled;$('muteBtn').textContent=audioEnabled?'🔊':'🔇';if(audioEnabled)beep(600,0.05);};
+
+  function updateUI(){
+    $('hearts').textContent='♥'.repeat(health)+'♡'.repeat(5-health);
+    $('cookies').textContent=cookies;
+    $('fish').textContent=fish;
+    const dirs=['→','↘','↓','↙','←','↖','↑','↗'];
+    const idx=Math.round((((windDir%(2*Math.PI))+2*Math.PI)%(2*Math.PI))/(Math.PI/4))%8;
+    $('wind').textContent=dirs[idx];
+    $('day').textContent=day;
+    $('waypointIndicator').style.display=waypoint?'block':'none';
+  }
+
+  function initWorld(){
+    reefs=[];items=[];
+    for(let i=0;i<30;i++){let x,y;do{x=Math.random()*(WORLD-400)+200;y=Math.random()*(WORLD-400)+200}while(Math.hypot(x-200,y-200)<300||Math.hypot(x-lighthouse.x,y-lighthouse.y)<300);reefs.push({x,y,hit:false});}
+    for(let i=0;i<15;i++){items.push({x:Math.random()*(WORLD-200)+100,y:Math.random()*(WORLD-200)+100,t:'c'});}
+    for(let i=0;i<12;i++){items.push({x:Math.random()*(WORLD-200)+100,y:Math.random()*(WORLD-200)+100,t:'f'});}
+    boat={x:200,y:200,a:0.785};health=5;cookies=12;fish=0;waypoint=null;gameWon=false;windDir=Math.PI/4;windStr=2;sailTrim=1;
+    updateUI();
+  }
+
+  function startGame(m){
+    mode=m;isHost=(m==='host'||m==='solo');
+    document.body.className='mode-'+m;
+    $('startScreen').hidden=true;$('gameContainer').hidden=false;
+    resize();initWorld();gameRunning=true;
+    if(m==='host')initHost();
+    else if(m==='join')initJoin();
+    else {$('waitingOverlay').hidden=true;}
+    requestAnimationFrame(loop);
+  }
+
+  $('soloBtn').onclick=()=>{beep(500);startGame('solo');};
+  $('hostBtn').onclick=()=>{beep(500);startGame('host');};
+  $('joinBtn').onclick=()=>{$('codeInput').hidden=false;$('connectBtn').hidden=false;$('joinBtn').hidden=true;$('codeInput').focus();};
+  $('connectBtn').onclick=()=>{const c=$('codeInput').value.trim();if(/^\d{4}$/.test(c)){beep(600);startGame('join');}else{$('codeInput').style.borderColor='#f00';setTimeout(()=>$('codeInput').style.borderColor='#000',500);}};
+
+  function initHost(){
+    const code=Math.floor(1000+Math.random()*9000).toString();
+    $('hostCodeDisplay').hidden=false;$('hostCodeDisplay').querySelector('span').textContent=code;
+    $('waitingOverlay').hidden=false;$('waitingOverlay').textContent='ROOM CODE: '+code+'\nWaiting for Navigator...';
+    try{
+      peer=new Peer('sail-cruise-'+code,{debug:0});
+      peer.on('open',()=>{});
+      peer.on('connection',c=>{conn=c;setupConn();$('waitingOverlay').hidden=true;beep(700,0.1);setTimeout(()=>beep(900,0.1),120);});
+      peer.on('error',e=>{console.warn(e);$('waitingOverlay').textContent='ID taken, reload...';});
+    }catch(e){$('waitingOverlay').textContent='PeerJS error. Use Solo.';}
+    setInterval(hostSync,100);
+  }
+
+  function initJoin(){
+    const code=$('codeInput').value.trim();
+    $('waitingOverlay').hidden=false;$('waitingOverlay').textContent='Connecting to '+code+'...';
+    try{
+      peer=new Peer({debug:0});
+      peer.on('open',()=>{conn=peer.connect('sail-cruise-'+code,{reliable:true});setupConn();});
+      peer.on('error',()=>{$('waitingOverlay').textContent='Failed to connect.\nCheck code & WiFi';});
+    }catch(e){$('waitingOverlay').textContent='PeerJS offline';}
+  }
+
+  function setupConn(){
+    if(!conn)return;
+    conn.on('open',()=>{$('waitingOverlay').hidden=true;beep(800,0.08);});
+    conn.on('data',onData);
+    conn.on('close',()=>{$('waitingOverlay').hidden=false;$('waitingOverlay').textContent='Waiting for crew...';});
+    conn.on('error',()=>{});
+  }
+
+  function onData(d){
+    if(!d)return;
+    if(d.t==='s'&&mode==='join'){
+      boat.x=d.bx;boat.y=d.by;boat.a=d.a;health=d.h;cookies=d.c;fish=d.f;windDir=d.wd;windStr=d.ws;day=d.d;waypoint=d.wp;
+      if(d.gs==='win'&&!gameWon)showWin();
+      updateUI();
+    }
+    if(d.t==='w'&&isHost){waypoint={x:d.x,y:d.y};beep(520,0.06);}
+    if(d.t==='b'&&isHost){handleBake();}
+  }
+
+  function hostSync(){
+    if(mode!=='host'||!conn||!conn.open||!gameRunning)return;
+    conn.send({t:'s',bx:Math.round(boat.x),by:Math.round(boat.y),a:+boat.a.toFixed(2),h:health,c:cookies,f:fish,wd:+windDir.toFixed(2),ws:windStr,d:day,gs:gameWon?'win':'play',wp:waypoint});
+  }
+
+  function handleBake(){
+    if(fish>0 && cookies<99){fish--;cookies=Math.min(99,cookies+2);health=Math.min(5,health+1);beep(520,0.1);setTimeout(()=>beep(680,0.08),90);updateUI();if(mode==='host')hostSync();}
+    else{beep(200,0.08);}
+  }
+  $('bakeBtn').onclick=()=>{if(mode==='join'&&conn&&conn.open)conn.send({t:'b'});else if(mode==='solo')handleBake();};
+
+  mapCanvas.addEventListener('pointerdown',e=>{
+    if(mode==='host')return;
+    const r=mapCanvas.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*WORLD;const y=(e.clientY-r.top)/r.height*WORLD;
+    waypoint={x:Math.max(0,Math.min(WORLD,x)),y:Math.max(0,Math.min(WORLD,y))};beep(600,0.05);
+    if(mode==='join'&&conn&&conn.open)conn.send({t:'w',x:waypoint.x,y:waypoint.y});
+  });
+
+  function bindHold(btn,fn){const down=e=>{e.preventDefault();fn(true);};const up=()=>fn(false);btn.addEventListener('pointerdown',down);['pointerup','pointerleave','pointercancel','pointerout'].forEach(ev=>btn.addEventListener(ev,up));}
+  bindHold($('leftBtn'),v=>leftDown=v);bindHold($('rightBtn'),v=>rightDown=v);
+  $('trimBtn').onclick=()=>{sailTrim=sailTrim===1?0.6:1;$('trimBtn').textContent=sailTrim===1?'TRIM':'REEF';beep(400,0.06);};
+
+  const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+  function update(){
+    if(!isHost)return;
+    const now=performance.now();
+    if(now-lastWindChange>4200){windDir+= (Math.random()-0.5)*0.35;windStr=1.4+Math.random()*1.2;lastWindChange=now;}
+    if(leftDown)boat.a-=0.055;
+    if(rightDown)boat.a+=0.055;
+    if(waypoint&&!leftDown&&!rightDown){
+      const ta=Math.atan2(waypoint.y-boat.y,waypoint.x-boat.x);const diff=norm(ta-boat.a);boat.a+=Math.max(-0.032,Math.min(0.032,diff*0.045));
+      if(Math.hypot(waypoint.x-boat.x,waypoint.y-boat.y)<38)waypoint=null;
+    }
+    const wd=norm(boat.a-windDir);const ap=Math.abs(wd);let power=0.82;if(ap<0.75)power=1.42;else if(ap>2.35)power=0.32;
+    const spd=1.65*power*sailTrim*(windStr/2);
+    boat.x+=Math.cos(boat.a)*spd;boat.y+=Math.sin(boat.a)*spd;
+    boat.x=Math.max(40,Math.min(WORLD-40,boat.x));boat.y=Math.max(40,Math.min(WORLD-40,boat.y));
+    reefs.forEach(r=>{if(!r.hit&&Math.hypot(boat.x-r.x,boat.y-r.y)<27){health=Math.max(0,health-1);r.hit=true;beep(140,0.18,'sawtooth');boat.x-=Math.cos(boat.a)*22;boat.y-=Math.sin(boat.a)*22;updateUI();setTimeout(()=>r.hit=false,1600);}});
+    items=items.filter(it=>{if(Math.hypot(boat.x-it.x,boat.y-it.y)<22){if(it.t==='c'){cookies=Math.min(99,cookies+1);beep(900,0.055);}else{fish=Math.min(99,fish+1);beep(660,0.065);}updateUI();return false;}return true;});
+    if(!gameWon&&Math.hypot(boat.x-lighthouse.x,boat.y-lighthouse.y)<88){gameWon=true;showWin();if(mode==='host')hostSync();}
+  }
+
+  function renderOcean(){
+    if(mode==='join')return;
+    const c=oceanCanvas,ctx=octx,dpr=c.width/c.clientWidth||1,w=c.clientWidth,h=c.clientHeight;
+    ctx.save();ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='#1e40af';ctx.fillRect(0,0,w,h);
+    ctx.globalAlpha=0.18;ctx.fillStyle='#3b82f6';for(let x=0;x<w;x+=36){for(let y=0;y<h;y+=36){const ox=Math.sin((boat.x+x)*0.01)*6;const oy=Math.cos((boat.y+y)*0.01)*6;ctx.fillRect(x+ox,y+oy,3,3);}}ctx.globalAlpha=1;
+    const cx=w/2,cy=h/2,offX=boat.x-cx,offY=boat.y-cy;
+    reefs.forEach(r=>{const x=r.x-offX,y=r.y-offY;if(x>-40&&x<w+40&&y>-40&&y<h+40){ctx.fillStyle=r.hit?'#fca5a5':'#92400e';ctx.fillRect(x-13,y-13,26,26);ctx.fillStyle='#78350f';ctx.fillRect(x-9,y-9,18,18);ctx.fillStyle='#451a03';ctx.fillRect(x-4,y-4,8,8);}});
+    items.forEach(it=>{const x=it.x-offX,y=it.y-offY;if(x>-20&&x<w+20&&y>-20&&y<h+20){if(it.t==='c'){ctx.fillStyle='#fde68a';ctx.beginPath();ctx.arc(x,y,8,0,7);ctx.fill();ctx.fillStyle='#a16207';ctx.fillRect(x-3,y-1,2,2);ctx.fillRect(x+1,y-3,2,2);ctx.fillRect(x+0,y+2,2,2);}else{ctx.fillStyle='#e2e8f0';ctx.beginPath();ctx.ellipse(x,y,9,5,0,0,7);ctx.fill();ctx.fillStyle='#94a3b8';ctx.beginPath();ctx.ellipse(x-2,y,7,4,0,0,7);ctx.fill();ctx.fillStyle='#0f172a';ctx.fillRect(x+4,y-1,2,2);}}});
+    const lx=lighthouse.x-offX,ly=lighthouse.y-offY;ctx.fillStyle='#fde68a';ctx.beginPath();ctx.arc(lx,ly,72,0,7);ctx.fill();ctx.fillStyle='#eab308';ctx.beginPath();ctx.arc(lx,ly,62,0,7);ctx.fill();ctx.fillStyle='#fde68a';ctx.beginPath();ctx.arc(lx,ly,52,0,7);ctx.fill();
+    ctx.fillStyle='#e2e8f0';ctx.fillRect(lx-9,ly-52,18,52);ctx.fillStyle='#dc2626';ctx.fillRect(lx-11,ly-56,22,8);ctx.fillRect(lx-9,ly-38,18,6);ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(lx,ly-56,6,0,7);ctx.fill();ctx.fillStyle='#fef3c7';ctx.beginPath();ctx.arc(lx,ly-56,3,0,7);ctx.fill();
+    if(waypoint){const wx=waypoint.x-offX,wy=waypoint.y-offY;ctx.strokeStyle='#22c55e';ctx.lineWidth=3;ctx.setLineDash([6,6]);ctx.beginPath();ctx.arc(wx,wy,16,0,7);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(wx-12,wy);ctx.lineTo(wx+12,wy);ctx.moveTo(wx,wy-12);ctx.lineTo(wx,wy+12);ctx.stroke();}
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(boat.a);
+    ctx.fillStyle='#5b3a0f';ctx.fillRect(-15,-7,30,14);ctx.fillStyle='#92400e';ctx.fillRect(-13,-5,26,10);
+    ctx.fillStyle='#fde68a';ctx.beginPath();ctx.moveTo(5,-6);ctx.lineTo(5,6);ctx.lineTo(18,0);ctx.closePath();ctx.fill();ctx.fillStyle='#eab308';ctx.beginPath();ctx.moveTo(5,-4);ctx.lineTo(5,4);ctx.lineTo(14,0);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#1e40af';ctx.fillRect(-8,-8,3,16);ctx.fillStyle='#fde68a';ctx.fillRect(-2,-3,5,6);
+    ctx.restore();ctx.restore();
+  }
+
+  function renderMap(){
+    const c=mapCanvas,ctx=mctx,dpr=c.width/c.clientWidth||1,w=c.clientWidth,h=c.clientHeight;
+    ctx.save();ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);ctx.fillStyle='#083344';ctx.fillRect(0,0,w,h);
+    const sx=w/WORLD,sy=h/WORLD;
+    ctx.fillStyle='#0c4a6e';for(let i=0;i<8;i++){for(let j=0;j<12;j++){if((i+j)%2)ctx.fillRect(i*w/8,j*h/12,w/8,h/12);}}
+    ctx.fillStyle='#92400e';reefs.forEach(r=>ctx.fillRect(r.x*sx-2.5,r.y*sy-2.5,5,5));
+    items.forEach(it=>{ctx.fillStyle=it.t==='c'?'#fde68a':'#e2e8f0';ctx.fillRect(it.x*sx-2,it.y*sy-2,4,4);});
+    ctx.fillStyle='#fde68a';ctx.beginPath();ctx.arc(lighthouse.x*sx,lighthouse.y*sy,7,0,7);ctx.fill();ctx.fillStyle='#dc2626';ctx.fillRect(lighthouse.x*sx-3,lighthouse.y*sy-9,6,5);
+    if(waypoint){ctx.strokeStyle='#22c55e';ctx.lineWidth=3;ctx.beginPath();ctx.arc(waypoint.x*sx,waypoint.y*sy,10,0,7);ctx.stroke();ctx.fillStyle='#22c55e';ctx.fillRect(waypoint.x*sx-1.5,waypoint.y*sy-8,3,16);ctx.fillRect(waypoint.x*sx-8,waypoint.y*sy-1.5,16,3);}
+    ctx.save();ctx.translate(boat.x*sx,boat.y*sy);ctx.rotate(boat.a);ctx.fillStyle='#22c55e';ctx.beginPath();ctx.moveTo(8,0);ctx.lineTo(-5,-5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.stroke();ctx.restore();
+    ctx.fillStyle='#fff';ctx.font='9px "Press Start 2P"';ctx.fillText('N',w-14,14);
+    ctx.restore();
+    sctx.clearRect(0,0,80,80);sctx.fillStyle='#0f172a';sctx.fillRect(0,0,80,80);sctx.strokeStyle='#334155';sctx.strokeRect(0,0,80,80);
+    sctx.save();sctx.translate(40,40);sctx.rotate(boat.a);sctx.fillStyle='#fde68a';sctx.beginPath();sctx.moveTo(14,0);sctx.lineTo(-9,-7);sctx.lineTo(-9,7);sctx.closePath();sctx.fill();sctx.restore();
+    sctx.fillStyle='#e2e8f0';sctx.font='8px "Press Start 2P"';sctx.fillText('♥'+health,4,12);sctx.fillText('C'+cookies,4,26);sctx.fillText('F'+fish,4,40);sctx.fillStyle='#22c55e';if(waypoint)sctx.fillText('WPT',4,70);
+  }
+
+  function loop(){
+    if(!gameRunning)return;
+    requestAnimationFrame(loop);
+    update();
+    renderOcean();renderMap();
+  }
+
+  function showWin(){
+    gameRunning=false;
+    const ws=$('winScreen');ws.hidden=false;
+    const spr=$('sprites');spr.innerHTML='';
+    const mc=document.createElement('canvas'),sc=document.createElement('canvas');
+    [mc,sc].forEach(c=>{c.width=32;c.height=32;c.className='sprite-box';spr.appendChild(c);});
+    const m=mctx=mc.getContext('2d'), s=sc.getContext('2d');m.imageSmoothingEnabled=s.imageSmoothingEnabled=false;
+    // Mom - Navigator
+    m.fillStyle='#0f172a';m.fillRect(0,0,32,32);m.fillStyle='#8b4513';m.fillRect(7,3,18,9);m.fillRect(6,8,2,4);m.fillRect(24,8,2,4);
+    m.fillStyle='#fcd299';m.fillRect(9,10,14,9);m.fillStyle='#000';m.fillRect(11,13,2,2);m.fillRect(17,13,2,2);m.fillRect(12,17,6,1);
+    m.fillStyle='#fde68a';m.fillRect(8,19,16,10);m.fillStyle='#3b82f6';m.fillRect(5,20,4,9);m.fillRect(23,20,4,9);m.fillRect(8,28,16,3);
+    // Son - Helm
+    s.fillStyle='#0f172a';s.fillRect(0,0,32,32);s.fillStyle='#dc2626';s.fillRect(8,3,16,5);s.fillRect(7,7,18,3);
+    s.fillStyle='#fcd299';s.fillRect(10,10,12,8);s.fillStyle='#000';s.fillRect(12,13,2,2);s.fillRect(18,13,2,2);s.fillRect(13,16,6,1);
+    s.fillStyle='#22c55e';s.fillRect(9,18,14,11);s.fillStyle='#166534';s.fillRect(9,18,14,3);
+    beep(523,0.14);setTimeout(()=>beep(659,0.14),150);setTimeout(()=>beep(784,0.22),300);setTimeout(()=>beep(1046,0.3),540);
+  }
+
+  $('againBtn').onclick=()=>location.reload();
+
+  setTimeout(()=>{if(typeof Peer==='undefined'){$('offlineMsg').hidden=false;$('hostBtn').disabled=true;$('joinBtn').disabled=true;$('hostBtn').textContent='Host (Offline)';$('joinBtn').textContent='Join (Offline)';}},1800);
+  resize();
+})();
+</script>
+</body>
+</html>
